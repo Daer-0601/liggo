@@ -39,8 +39,22 @@ jobs:
       - name: Run Flutter tests with coverage
         run: flutter test --coverage
 
+      - name: Prepare Sonar token
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          RAW_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          token = ''.join(os.environ.get('RAW_SONAR_TOKEN', '').split())
+          if not token or not re.fullmatch(r'[A-Za-z0-9_-]+', token):
+              raise SystemExit('Configure a valid SONAR_TOKEN repository secret.')
+          print('::add-mask::' + token)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+              output.write('SONAR_TOKEN=' + token + '\n')
+          PY
+
       - name: SonarQube Scan
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
